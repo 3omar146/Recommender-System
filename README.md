@@ -5,7 +5,8 @@ Recommends BigBasket products from their **descriptions**.
 1. An embedder turns each description into a vector (pre-trained SBERT, or the trained RNN / GRU / LSTM).
 2. K-means groups products into 90 themes.
 3. Hierarchical clustering groups the themes into 11 families.
-4. Recommendations are the products with the most similar vectors (cosine similarity).
+4. Recommendations come from the product's **theme** (then its family, if the theme is too small),
+   ordered by cosine similarity. Typed searches go to the closest theme first.
 
 ## Run (Windows, in this folder)
 

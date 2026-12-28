@@ -1,4 +1,9 @@
-"""The recommendation engine: vectors -> themes -> families -> recommendations."""
+"""The recommendation engine: vectors -> themes -> families -> recommendations.
+
+Recommendations come from the product's theme. If the theme is too small,
+the rest of its family fills the remaining places. Inside a group, products
+are ordered by cosine similarity.
+"""
 import numpy as np
 from sklearn.cluster import AgglomerativeClustering, KMeans
 from sklearn.preprocessing import normalize
@@ -21,7 +26,6 @@ class Recommender:
         """Use saved vectors if they fit this data, otherwise embed and save."""
         CACHE_DIR.mkdir(exist_ok=True)
         cache = CACHE_DIR / f"{self.model_name}.npy"
-        # a file you made yourself (e.g. on Kaggle) can go in models/
         for path in (MODELS_DIR / f"{self.model_name}.npy", cache):
             if path.exists():
                 vectors = np.load(path)
@@ -47,6 +51,8 @@ class Recommender:
     def _cluster(self, n_themes, n_families):
         km = KMeans(n_clusters=n_themes, n_init=4, random_state=42).fit(self.vectors)
         families = AgglomerativeClustering(n_clusters=n_families).fit_predict(km.cluster_centers_)
+        self.centres = normalize(km.cluster_centers_)
+        self.theme_family = families          # family of each theme
         self.df["theme"] = km.labels_
         self.df["family"] = families[km.labels_]
         # names are only for display: the most common label inside each group
@@ -54,33 +60,51 @@ class Recommender:
             names = self.df.groupby(group)[label].agg(lambda s: s.value_counts().index[0])
             self.df[f"{group}_name"] = self.df[group].map(names)
 
-    def _top(self, query_vector, k, exclude=None):
+    def _pick(self, query_vector, theme, k, exclude=None):
+        """Rows of the recommendations: the theme first, then its family."""
         similarity = self.vectors @ query_vector
-        if exclude is not None:
-            similarity[exclude] = -2
-        top = np.argsort(similarity)[::-1][:k]
-        result = self.df.iloc[top].copy()
-        result["similarity"] = similarity[top]
+        in_theme = self.df["theme"].to_numpy() == theme
+        in_family = self.df["family"].to_numpy() == self.theme_family[theme]
+
+        picked = []
+        for group in (in_theme, in_family & ~in_theme):
+            rows = np.flatnonzero(group)
+            if exclude is not None:
+                rows = rows[rows != exclude]
+            rows = rows[np.argsort(similarity[rows])[::-1]]     # most similar first
+            picked.extend(rows[:k - len(picked)])
+            if len(picked) == k:
+                break
+        return np.array(picked, dtype=int), similarity
+
+    def _table(self, rows, similarity, theme):
+        result = self.df.iloc[rows].copy()
+        result["similarity"] = similarity[rows]
+        result["from"] = np.where(result["theme"] == theme, "theme", "family")
         return result
 
     def similar_to(self, row, k=5):
-        """Products like the product in this row."""
-        return self._top(self.vectors[row], k, exclude=row)
+        """Products from the same theme (then family) as the product in this row."""
+        theme = self.df["theme"].iat[row]
+        rows, similarity = self._pick(self.vectors[row], theme, k, exclude=row)
+        return self._table(rows, similarity, theme)
 
     def search(self, description, k=5):
-        """Products matching a description typed by the user."""
+        """Find the theme closest to a typed description, then recommend from it."""
         vector = normalize(self.embedder.embed([description.lower()]))[0]
-        return self._top(vector, k)
+        theme = int(np.argmax(self.centres @ vector))
+        rows, similarity = self._pick(vector, theme, k)
+        return self._table(rows, similarity, theme)
 
     def evaluate(self):
         """precision@5 and purity, measured on the test products."""
         test = test_rows(len(self.df))
         labels = self.df["sub_category"].to_numpy()
+        themes = self.df["theme"].to_numpy()
         hits = []
-        for i in test:
-            similarity = self.vectors @ self.vectors[i]
-            similarity[i] = -2
-            hits.append(np.mean(labels[np.argsort(similarity)[-5:]] == labels[i]))
+        for i in test:                                  # score the real recommendations
+            rows, _ = self._pick(self.vectors[i], themes[i], 5, exclude=i)
+            hits.append((labels[rows] == labels[i]).sum() / 5)
         rows = self.df.iloc[test]
         scores = {"precision@5": float(np.mean(hits))}
         for group, label in [("theme", "sub_category"), ("family", "category")]:

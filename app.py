@@ -19,7 +19,7 @@ def get_recommender(model_name):
 
 
 def show(results):
-    columns = ["product", "brand", "sale_price", "sub_category", "theme_name", "similarity", "description"]
+    columns = ["product", "brand", "sale_price", "sub_category", "theme_name", "from", "similarity", "description"]
     st.dataframe(
         results[[c for c in columns if c in results.columns]],
         hide_index=True,
@@ -47,7 +47,7 @@ with tab_product:
                            format_func=lambda i: df.at[i, "product"])
         st.markdown(f"**Family:** {df.at[row, 'family_name']}  |  **Theme:** {df.at[row, 'theme_name']}")
         st.write(df.at[row, "description"])
-        st.subheader("Recommended")
+        st.subheader("Recommended from this theme")
         results = engine.similar_to(row, k)
         show(results)
         same = (results["sub_category"] == df.at[row, "sub_category"]).sum()
@@ -57,7 +57,9 @@ with tab_text:
     query = st.text_area("Describe what you are looking for",
                          "a gentle shampoo that helps with dandruff")
     if query.strip():
-        show(engine.search(query, k))
+        results = engine.search(query, k)
+        st.caption(f"Closest theme: {results['theme_name'].iloc[0]}")
+        show(results)
 
 with tab_themes:
     family = st.selectbox("Family", sorted(df["family"].unique()),

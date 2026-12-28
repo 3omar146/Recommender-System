@@ -1,0 +1,8 @@
+torch
+sentence-transformers
+spacy
+scikit-learn
+pandas
+numpy
+streamlit
+kagglehub

@@ -1,4 +1,4 @@
-"""Turns texts into vectors, with SBERT or with one of your trained models."""
+"""Turns texts into vectors, with SBERT, ELMo or one of your trained models."""
 import numpy as np
 import torch
 import torch.nn as nn
@@ -66,8 +66,34 @@ class RNNEmbedder:
         return result
 
 
-MODEL_NAMES = ["SBERT", "LSTM", "GRU", "RNN"]
+class ELMoEmbedder:
+    """Pre-trained LSTM (ELMo). Only needed to embed new text, e.g. a typed search."""
+
+    def __init__(self):
+        try:
+            import tensorflow as tf
+            import tensorflow_hub as hub
+        except ImportError as error:
+            raise RuntimeError("Typed search with ELMo needs: "
+                               "pip install tensorflow tensorflow-hub") from error
+        self.tf = tf
+        self.model = hub.load("https://tfhub.dev/google/elmo/3")
+
+    def embed(self, texts, batch_size=32):
+        texts = [" ".join(tokenize(t)[:MAX_LEN]) for t in texts]
+        vectors = []
+        for start in range(0, len(texts), batch_size):
+            batch = self.tf.constant(texts[start:start + batch_size])
+            vectors.append(self.model.signatures["default"](batch)["default"].numpy())
+        return np.vstack(vectors)
+
+
+MODEL_NAMES = ["SBERT", "ELMo", "LSTM", "GRU", "RNN"]
 
 
 def make_embedder(name):
-    return SBERTEmbedder() if name == "SBERT" else RNNEmbedder(name)
+    if name == "SBERT":
+        return SBERTEmbedder()
+    if name == "ELMo":
+        return ELMoEmbedder()
+    return RNNEmbedder(name)

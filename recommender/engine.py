@@ -6,27 +6,37 @@ are ordered by cosine similarity.
 """
 import numpy as np
 from sklearn.cluster import AgglomerativeClustering, KMeans
+from sklearn.metrics import normalized_mutual_info_score
 from sklearn.preprocessing import normalize
 
 from .data import ROOT, test_rows
 from .embedder import MODELS_DIR, make_embedder
 
 CACHE_DIR = ROOT / "cache"
+# names of vector files made on Kaggle that differ from "<model>.npy"
+SAVED_FILES = {"ELMo": "elmo_desc.npy"}
 
 
 class Recommender:
     def __init__(self, df, model_name="SBERT", n_themes=90, n_families=11, embedder=None):
         self.df = df.copy()
         self.model_name = model_name
-        self.embedder = embedder or make_embedder(model_name)
+        self._embedder = embedder              # loaded only when it is needed
         self.vectors = normalize(self._product_vectors())
         self._cluster(n_themes, n_families)
+
+    @property
+    def embedder(self):
+        if self._embedder is None:
+            self._embedder = make_embedder(self.model_name)
+        return self._embedder
 
     def _product_vectors(self):
         """Use saved vectors if they fit this data, otherwise embed and save."""
         CACHE_DIR.mkdir(exist_ok=True)
         cache = CACHE_DIR / f"{self.model_name}.npy"
-        for path in (MODELS_DIR / f"{self.model_name}.npy", cache):
+        saved = MODELS_DIR / SAVED_FILES.get(self.model_name, f"{self.model_name}.npy")
+        for path in (saved, cache):
             if path.exists():
                 vectors = np.load(path)
                 if self._matches(vectors):
@@ -41,6 +51,8 @@ class Recommender:
         """Same number of rows, and a few rows embed to the same vectors."""
         if len(vectors) != len(self.df):
             return False
+        if self.model_name == "ELMo":     # don't load ELMo just to check: row count only
+            return vectors.shape[1] == 1024
         rows = [0, len(self.df) // 2, len(self.df) - 1]
         fresh = self.embedder.embed(self.df["clean"].iloc[rows].tolist())
         if fresh.shape[1] != vectors.shape[1]:
@@ -97,7 +109,7 @@ class Recommender:
         return self._table(rows, similarity, theme)
 
     def evaluate(self):
-        """precision@5 and purity, measured on the test products."""
+        """precision@5, purity and NMI, measured on the test products."""
         test = test_rows(len(self.df))
         labels = self.df["sub_category"].to_numpy()
         themes = self.df["theme"].to_numpy()
@@ -110,4 +122,5 @@ class Recommender:
         for group, label in [("theme", "sub_category"), ("family", "category")]:
             counts = rows.groupby([group, label]).size()
             scores[f"{group} purity"] = float(counts.groupby(level=0).max().sum() / len(rows))
+            scores[f"{group} NMI"] = float(normalized_mutual_info_score(rows[label], rows[group]))
         return scores

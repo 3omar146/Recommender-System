@@ -1,4 +1,5 @@
-"""Interface for trying the recommendation engine.  Run:  streamlit run app.py"""
+"""Interface for the recommender.  Run:  streamlit run app.py"""
+import pandas as pd
 import streamlit as st
 
 from recommender.data import load_products
@@ -13,13 +14,19 @@ def get_products():
     return load_products()
 
 
-@st.cache_resource(show_spinner="Preparing the model (the first time takes a while)...")
+@st.cache_resource(show_spinner="Preparing the model...", max_entries=2)
 def get_recommender(model_name):
     return Recommender(get_products(), model_name)
 
 
+@st.cache_data(show_spinner="Scoring...")
+def get_scores(model_name):
+    return get_recommender(model_name).evaluate()
+
+
 def show(results):
-    columns = ["product", "brand", "sale_price", "sub_category", "theme_name", "from", "similarity", "description"]
+    """Table of recommended products."""
+    columns = ["product", "brand", "sale_price", "sub_category", "from", "similarity", "description"]
     st.dataframe(
         results[[c for c in columns if c in results.columns]],
         hide_index=True,
@@ -34,46 +41,60 @@ k = st.sidebar.slider("Number of recommendations", 1, 20, 5)
 engine = get_recommender(model_name)
 df = engine.df
 
-tab_product, tab_text, tab_themes, tab_scores = st.tabs(
-    ["Similar products", "Search by description", "Themes and families", "Scores"])
+tab_search, tab_products, tab_scores = st.tabs(["Search", "Products", "Scores"])
 
-with tab_product:
-    words = st.text_input("Filter product names", "shampoo")
+with tab_search:
+    with st.form("search"):
+        query = st.text_area("Describe what you are looking for",
+                             placeholder="a gentle shampoo that helps with dandruff")
+        submitted = st.form_submit_button("Recommend")
+    if submitted and query.strip():
+        try:
+            results = engine.search(query, k)
+        except RuntimeError as error:
+            st.warning(str(error))
+        else:
+            st.caption(f"Closest theme: {results['theme_name'].iloc[0]} "
+                       f"(family: {results['family_name'].iloc[0]})")
+            show(results)
+
+with tab_products:
+    words = st.text_input("Filter by product name")
     matches = df[df["product"].str.contains(words, case=False, regex=False)]
-    if matches.empty:
-        st.info("No product name contains that text.")
-    else:
-        row = st.selectbox(f"Pick a product ({len(matches)} matches)", matches.index,
-                           format_func=lambda i: df.at[i, "product"])
+    st.caption(f"{len(matches)} products. Click the box at the left of a row to view one.")
+    table = st.dataframe(
+        matches[["product", "brand", "sale_price", "sub_category"]]
+        if "brand" in matches else matches[["product", "sub_category"]],
+        hide_index=True, height=300, on_select="rerun", selection_mode="single-row",
+        key=f"products-{words}",
+    )
+    selected = table.selection.rows
+    if selected:
+        row = matches.index[selected[0]]
+        st.subheader(df.at[row, "product"])
         st.markdown(f"**Family:** {df.at[row, 'family_name']}  |  **Theme:** {df.at[row, 'theme_name']}")
         st.write(df.at[row, "description"])
-        st.subheader("Recommended from this theme")
-        results = engine.similar_to(row, k)
-        show(results)
-        same = (results["sub_category"] == df.at[row, "sub_category"]).sum()
-        st.caption(f"{same} of {len(results)} share the sub-category of the picked product.")
-
-with tab_text:
-    query = st.text_area("Describe what you are looking for",
-                         "a gentle shampoo that helps with dandruff")
-    if query.strip():
-        results = engine.search(query, k)
-        st.caption(f"Closest theme: {results['theme_name'].iloc[0]}")
-        show(results)
-
-with tab_themes:
-    family = st.selectbox("Family", sorted(df["family"].unique()),
-                          format_func=lambda f: f"{f}: {df.loc[df.family == f, 'family_name'].iloc[0]}")
-    in_family = df[df["family"] == family]
-    theme = st.selectbox("Theme", sorted(in_family["theme"].unique()),
-                         format_func=lambda t: f"{t}: {df.loc[df.theme == t, 'theme_name'].iloc[0]}")
-    in_theme = in_family[in_family["theme"] == theme]
-    st.caption(f"{len(in_theme)} products. Names are the most common category label in each group.")
-    st.dataframe(in_theme[["product", "sub_category", "description"]], hide_index=True)
+        st.subheader("Recommended from the same cluster")
+        show(engine.similar_to(row, k))
 
 with tab_scores:
-    st.write("Measured on the test products for the selected model.")
-    if st.button("Calculate"):
-        with st.spinner("Scoring..."):
-            for column, (name, value) in zip(st.columns(3), engine.evaluate().items()):
-                column.metric(name, f"{value:.3f}")
+    st.markdown("Measured on the **test products**. Higher is better for every number.")
+    st.markdown("- **precision@5**: share of 5 recommendations with the same sub-category\n"
+                "- **theme / family purity**: share of products matching their cluster's main "
+                "sub-category / category\n"
+                "- **NMI**: how well the clusters match those labels (0 to 1)")
+    one, everything = st.columns(2)
+    names = []
+    if one.button(f"Score {model_name}"):
+        names = [model_name]
+    if everything.button("Compare all models"):
+        names = MODEL_NAMES
+    if names:
+        rows = {}
+        for name in names:
+            try:
+                rows[name] = get_scores(name)
+            except Exception as error:          # e.g. a missing file for one model
+                st.warning(f"{name}: {error}")
+        if rows:
+            st.dataframe(pd.DataFrame(rows).T.round(3))

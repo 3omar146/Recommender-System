@@ -2,7 +2,7 @@
 
 Recommends BigBasket products from their **descriptions**.
 
-1. An embedder turns each description into a vector (pre-trained SBERT, or the trained RNN / GRU / LSTM).
+1. An embedder turns each description into a vector (pre-trained SBERT or ELMo, or the trained RNN / GRU / LSTM).
 2. K-means groups products into 90 themes.
 3. Hierarchical clustering groups the themes into 11 families.
 4. Recommendations come from the product's **theme** (then its family, if the theme is too small),
@@ -33,3 +33,6 @@ It can also hold `SBERT.npy` (product vectors made on Kaggle), which skips embed
 | `recommender/embedder.py` | SBERT and the trained models |
 | `recommender/engine.py` | themes, families, recommendations, scores |
 | `app.py` | the interface |
+
+ELMo's product vectors are read from `models/elmo_desc.npy`. Browsing and scores need
+nothing else; typing a search with ELMo also needs `pip install tensorflow tensorflow-hub`.

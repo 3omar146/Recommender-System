@@ -2,9 +2,9 @@
 import pandas as pd
 import streamlit as st
 
-from recommender.data import load_products
-from recommender.embedder import MODEL_NAMES
-from recommender.engine import Recommender
+from initial_trials.data import load_products
+from initial_trials.embedder import MODEL_NAMES
+from initial_trials.engine import Recommender
 
 st.set_page_config(page_title="Product recommender", layout="wide")
 

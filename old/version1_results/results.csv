@@ -1,0 +1,7 @@
+model,precision_full_text,precision_name_only,training_seconds
+TF-IDF (baseline),0.5547,0.4636,0.9
+RNN,0.3958,0.3454,56.5
+LSTM,0.5251,0.4519,114.5
+GRU,0.571,0.4855,88.3
+HMM,0.5108,0.4034,11.9
+SBERT,0.553,0.4969,0.0

@@ -1,0 +1,4 @@
+version,precision_full_text,precision_name_only,share_searched
+"All models, search everything",0.6651,0.5713,1.0
+"All models, search the clusters of the 2 nearest themes",0.655,0.5522,0.2223
+"All models, search the nearest theme only",0.6112,0.4966,0.0367

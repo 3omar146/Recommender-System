@@ -1,0 +1,11 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+data/raw/*
+artifacts/*
+results/*
+!.gitkeep
+nlp_artifacts.zip
+userdata/
+mlruns/

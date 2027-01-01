@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baqala</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234d1f52'/%3E%3Cpath d='M7 11h18l-2 13H9z' fill='%23ffd23f'/%3E%3Cpath d='M11 13V9a5 5 0 0 1 10 0v4' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preload" href="/static/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the products</a>
+<header class="top">
+  <div class="wide bar">
+    <a class="name" href="/">Baqala</a>
+    <form class="find" role="search" autocomplete="off">
+      <input id="find" type="search" name="q" maxlength="200" placeholder="Search for green tea, dog food, a water bottle" aria-label="Search the store" role="combobox" aria-expanded="false" aria-controls="ideas" aria-autocomplete="list">
+      <button>Search</button>
+      <ul id="ideas" class="ideas" role="listbox" hidden></ul>
+    </form>
+    <nav class="mine" aria-label="Your pages">
+      <a href="/orders">Orders</a>
+      <a href="/analytics">Analytics</a>
+      <a href="/cart" class="to-cart">Cart <b id="cart-count">0</b></a>
+    </nav>
+  </div>
+</header>
+<nav class="aisles" aria-label="Departments"><div class="wide" id="aisles"></div></nav>
+<main id="main" class="wide" tabindex="-1"></main>
+<footer class="wide foot">
+  <p>A university project. No real shop, no payment. Products come from the BigBasket dataset, photos are looked up on Bing by product name.</p>
+</footer>
+<div id="note" class="note" role="status" aria-live="polite"></div>
+<div id="tip" class="tip" hidden></div>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

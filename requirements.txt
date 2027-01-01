@@ -10,7 +10,6 @@ uvicorn>=0.29
 matplotlib>=3.7
 dagshub>=0.5
 mlflow>=2.14
-
-# Only if you want to train on this computer instead of Kaggle
-# hmmlearn>=0.3.2
-# kagglehub
+spacy
+streamlit
+kagglehub

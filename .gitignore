@@ -9,3 +9,8 @@ results/*
 nlp_artifacts.zip
 userdata/
 mlruns/
+data/
+cache/
+__pycache__/
+.venv/
+models/
